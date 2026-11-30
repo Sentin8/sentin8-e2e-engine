@@ -157,6 +157,10 @@ let scenarioSeq = 0;
  * slot between them meant the story flashed for a second and was then replaced
  * by machinery, which is what the three sections exist to prevent.
  *
+ * The card is pinned to the middle of the bottom edge: centred horizontally so
+ * it never clips off a narrow viewport, and clear of the page content above it
+ * so it does not cover what is being asserted.
+ *
  * Idempotent per document: the card and its stylesheet are created once and
  * then mutated, so repaints do not stack DOM nodes. `data-role` hooks are on
  * every section so a suite can assert what the viewer sees.
@@ -187,8 +191,8 @@ async function paint(page: import('@playwright/test').Page, scenario: Scenario):
         style.id = styleId;
         style.textContent = `
           #${p.cardId} {
-            position: fixed; left: 50%; top: 50%;
-            transform: translate(-50%, -50%);
+            position: fixed; left: 50%; bottom: 28px;
+            transform: translateX(-50%);
             z-index: 2147483647;
             width: max-content;
             max-width: min(88vw, 1100px);
