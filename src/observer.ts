@@ -408,6 +408,69 @@ export const test = base.extend<{ observer: void }>({
   ],
 });
 
+/**
+ * Narrate a phase that runs OUTSIDE the test/fixture system.
+ *
+ * Playwright's `globalSetup` runs in its own process, before any `test(...)` and
+ * therefore before the `observer` fixture exists. Everything a suite does there -
+ * signing in, creating the organization and environments, installing apps - is
+ * real work a viewer watches happen with no explanation at all: the very first
+ * browser window of a run was completely silent.
+ *
+ * This narrates it with the same card, under a `SETUP` head, so the first page a
+ * viewer sees says what is happening instead of showing an unexplained form.
+ *
+ * @param page - The page to narrate on.
+ * @param label - The phase name shown in the head, e.g. `provisioning`.
+ * @param story - One sentence: what this phase is establishing, and why.
+ * @returns A narrator whose `step()` repaints the card's step line.
+ *
+ * @example
+ * ```ts
+ * const setup = await narrateSetup(page, 'provisioning',
+ *   'Every later scenario depends on the org and environment this phase creates.');
+ * setup.step('creating organization "Acme"');
+ * ```
+ */
+export async function narrateSetup(
+  page: import('@playwright/test').Page,
+  label: string,
+  story: string,
+): Promise<{ step: (message: string) => Promise<void>; done: () => Promise<void> }> {
+  const state: Scenario = {
+    seq: 0,
+    id: `SETUP \u00b7 ${label}`,
+    title: label,
+    story,
+    step: 'starting...',
+    hasRealStep: true,
+    verdict: 'running',
+  };
+  livePages.clear();
+  livePages.add(page);
+  page.on('close', () => livePages.delete(page));
+  // A navigation replaces the document, so the card must be repainted after each
+  // load; without this the narration vanishes the moment setup changes page.
+  page.on('domcontentloaded', () => void paint(page, state));
+  await paint(page, state);
+  setCaptionSink((message) => {
+    state.step = message.replace(/^\[[^\]]+\]\s*/, '');
+    for (const p of livePages) void paint(p, state);
+  });
+  return {
+    step: async (message: string) => {
+      state.step = message;
+      for (const p of livePages) void paint(p, state);
+    },
+    done: async () => {
+      state.verdict = 'passed';
+      state.step = 'setup complete';
+      for (const p of livePages) void paint(p, state);
+      setCaptionSink(null);
+    },
+  };
+}
+
 export { expect };
 
 /** Re-exported so a spec can narrate without importing the log module directly. */
