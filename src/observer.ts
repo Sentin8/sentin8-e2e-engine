@@ -80,7 +80,36 @@ export function subtitleOf(testInfo: TestInfo): string | undefined {
  * @returns The scenario id.
  */
 export function scenarioIdOf(title: string): string {
-  return title.split(':')[0]?.trim() || title.trim();
+  const m = splitTitle(title);
+  return (m.id || title).trim();
+}
+
+/**
+ * Split a test title into its id and its sentence.
+ *
+ * The suites use two separators: `ACC-06: debits equal credits` and
+ * `sign/requests - create a request`. Both mean "id, then wording", so the
+ * first colon OR the first ` - ` ends the id. A title with neither is its own
+ * id and its own sentence.
+ *
+ * @param title - The test title.
+ * @returns The id and the sentence, both trimmed.
+ */
+function splitTitle(title: string): { id: string; sentence: string } {
+  const t = title.trim();
+  const colon = t.indexOf(':');
+  const dash = t.indexOf(' - ');
+  let cut = -1;
+  let sepLen = 0;
+  if (colon > 0 && (dash < 0 || colon < dash)) {
+    cut = colon;
+    sepLen = 1;
+  } else if (dash > 0) {
+    cut = dash;
+    sepLen = 3;
+  }
+  if (cut <= 0) return { id: t, sentence: t };
+  return { id: t.slice(0, cut).trim(), sentence: t.slice(cut + sepLen).trim() || t };
 }
 
 /**
@@ -94,11 +123,7 @@ export function scenarioIdOf(title: string): string {
  * @returns The sentence, or the whole title when there is no prefix.
  */
 export function titleSentenceOf(title: string): string {
-  const colon = title.indexOf(':');
-  // `colon <= 0` covers "no colon" and a leading colon (which yields an empty
-  // id). In both cases the whole title is the id, so it is also the sentence.
-  if (colon <= 0) return title.trim();
-  return title.slice(colon + 1).trim() || title.trim();
+  return splitTitle(title).sentence;
 }
 
 /**

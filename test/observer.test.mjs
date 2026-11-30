@@ -60,3 +60,24 @@ test('plumbing lines are not narration', () => {
   assert.equal(isPlumbing('[cli] signed in'), true);
   assert.equal(isPlumbing('the desk triaged the ticket'), false);
 });
+
+test('the dash separator is split too, so an id never repeats in the title', () => {
+  assert.equal(
+    titleSentenceOf('sign/requests - create a request and read it back'),
+    'create a request and read it back',
+  );
+  assert.equal(scenarioIdOf('sign/requests - create a request and read it back'), 'sign/requests');
+  assert.equal(
+    titleSentenceOf('auth/users - navigate, create user, verify in list'),
+    'navigate, create user, verify in list',
+  );
+});
+
+test('a colon wins when it comes before a dash', () => {
+  assert.equal(titleSentenceOf('ACC-06: reports - the trial balance'), 'reports - the trial balance');
+});
+
+test('an id containing a hyphen but no separator stays whole', () => {
+  assert.equal(scenarioIdOf('ACC-06'), 'ACC-06');
+  assert.equal(titleSentenceOf('ACC-06'), 'ACC-06');
+});
