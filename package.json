@@ -1,6 +1,6 @@
 {
   "name": "@sentin8/e2e-engine",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Shared end-to-end test engine for the Sentin8 platform and every vertical suite - configuration, CLI provisioning, Flutter semantics, authenticated transport, run narration and integrity guards.",
   "license": "Apache-2.0",
   "type": "module",

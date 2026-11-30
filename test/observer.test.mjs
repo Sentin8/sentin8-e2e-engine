@@ -81,3 +81,44 @@ test('an id containing a hyphen but no separator stays whole', () => {
   assert.equal(scenarioIdOf('ACC-06'), 'ACC-06');
   assert.equal(titleSentenceOf('ACC-06'), 'ACC-06');
 });
+
+const { humanizeStep } = await import('../src/observer.ts');
+
+test('humanizeStep turns developer log lines into plain sentences', () => {
+  const cases = [
+    ['[step] createOrganizationViaUI: creating org slug=e2e-1 name=Acme Test', 'Creating the organization "Acme Test"'],
+    ['[step] createEnvironmentViaUI: creating env slug=prod name=Production', 'Creating the environment "Production"'],
+    ['[step] signInToDash: signing in alice@a.co', 'Signing in to the dashboard as alice@a.co'],
+    ['[step] signInToDash: already signed in - skipping sign-in flow for alice@a.co', 'Already signed in to the dashboard, so the sign-in form is skipped'],
+    ['[step] signUpAs: signing up bob@a.co (Bob Smith)', 'Creating the test operator account bob@a.co'],
+    ['[step] signInOnAuth8: signing in carol@a.co', 'Signing in at the identity provider as carol@a.co'],
+    ['[step] installAppViaUI: org=o env=e listing=bank8-ebank instance=www', 'Installing the app "bank8-ebank"'],
+    ['[step] createListingViaUI: appName=My App slug=my-app scopes=', 'Publishing the app listing "My App"'],
+    ['[step] createUserViaUI: scope=env email=dan@a.co (Dan D)', 'Creating the user dan@a.co'],
+    ['[step] enableFeatureViaUI: db already enabled (no button)', 'The feature is already enabled, so nothing changes'],
+    ['[step] sduiVerifyInList: looking for "Acme" at /v1/admin/domains', 'Checking the new row appears in the list'],
+    ['[step] signOutViaUI: signing out via test bridge', 'Signing out'],
+  ];
+  for (const [input, expected] of cases) {
+    assert.equal(humanizeStep(input), expected, `for input: ${input}`);
+  }
+});
+
+test('humanizeStep never returns a raw developer token', () => {
+  const noisy = [
+    '[step] someUnknownFixture: doing internal thing slug=abc',
+    'createOrganizationViaUI: creating org slug=abc',
+  ];
+  for (const input of noisy) {
+    const out = humanizeStep(input);
+    assert.ok(!out.includes('slug='), `raw field leaked: ${out}`);
+    assert.ok(!out.includes('someUnknownFixture'), `fn name leaked: ${out}`);
+    assert.ok(!out.startsWith('['), `scope bracket leaked: ${out}`);
+    assert.ok(out.length > 3, `output too short: ${out}`);
+  }
+});
+
+test('humanizeStep keeps a plain message readable', () => {
+  assert.equal(humanizeStep('[cli] signed in as operator'), 'Signed in as operator');
+  assert.equal(humanizeStep('verifying the dashboard renders'), 'Verifying the dashboard renders');
+});

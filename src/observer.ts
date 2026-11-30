@@ -312,9 +312,8 @@ function recordStep(message: string): void {
   // bracket, so classifying the stripped text matched nothing and every
   // harness line displaced real narration.
   const plumbing = isPlumbing(message);
-  const clean = message.replace(/^\[[^\]]+\]\s*/, '');
   if (plumbing && current.hasRealStep) return;
-  current.step = clean;
+  current.step = humanizeStep(message);
   if (!plumbing) current.hasRealStep = true;
   for (const page of livePages) {
     void paint(page, current);
@@ -409,6 +408,134 @@ export const test = base.extend<{ observer: void }>({
 });
 
 /**
+ * Turn a fixture's technical log line into a sentence a non-engineer can read.
+ *
+ * The fixtures log for DEVELOPERS: `createOrganizationViaUI: creating org
+ * slug=e2e-123 name=E2E Test Org domain=`. That is the right text for the
+ * terminal trail and the wrong text for a card a stakeholder is watching. The
+ * card therefore narrates a plain sentence while the terminal keeps every
+ * detail.
+ *
+ * Recognised shapes are rewritten; anything unrecognised has its `functionName:`
+ * prefix dropped and its camelCase split, which is still a clear improvement.
+ *
+ * @param message - A `logStep` line, with or without its `[scope]` bracket.
+ * @returns A plain-language sentence describing the same action.
+ *
+ * @example
+ * ```ts
+ * humanizeStep('[step] createOrganizationViaUI: creating org slug=e2e-1 name=Acme');
+ * // 'Creating the organization "Acme"'
+ * ```
+ */
+export function humanizeStep(message: string): string {
+  // Drop the timestamp if the caller passed a fully formatted line.
+  let text = message.replace(/^\[[0-9T:.\-Z]+\]\s*/, '').trim();
+  // Drop the leading `[scope]` bracket(s).
+  text = text.replace(/^(\[[^\]]+\]\s*)+/, '').trim();
+
+  /** `fnName: rest` */
+  const split = /^([A-Za-z]\w*):\s*(.*)$/.exec(text);
+  const fn = split ? split[1] : '';
+  const rest = split ? split[2] : text;
+
+  /**
+   * Pull a `key=value` pair out of the detail text.
+   *
+   * A value may contain spaces (`name=Acme Test Ltd`), so it runs until the NEXT
+   * ` key=` token or the end of the line - not until the next space, which
+   * truncated every multi-word value to its first word.
+   */
+  const field = (key: string): string | undefined => {
+    const m = new RegExp(`${key}=(.+?)(?=\\s+[a-z_]+=|$)`).exec(rest);
+    return m ? m[1].trim() : undefined;
+  };
+
+  /** The first email address in the detail, when no `email=` key is present. */
+  const emailField = field('email');
+  const who = (emailField ? /[\w.+-]+@[\w.-]+/.exec(emailField)?.[0] : undefined)
+    ?? /[\w.+-]+@[\w.-]+/.exec(rest)?.[0];
+
+  // Sign in / sign up.
+  if (/^signInToDash$/.test(fn) && /already signed in/.test(rest)) {
+    return 'Already signed in to the dashboard, so the sign-in form is skipped';
+  }
+  if (/^signInToDash$/.test(fn)) return `Signing in to the dashboard as ${who ?? 'the test user'}`;
+  if (/^signInOnAuth8$/.test(fn)) return `Signing in at the identity provider as ${who ?? 'the test user'}`;
+  if (/^signUpAs$/.test(fn)) return `Creating the test operator account ${who ?? 'the test operator'}`.trim();
+  if (/^signUpOnAuth8$/.test(fn)) return 'Filling in the sign-up form';
+  if (/^signInToTenantAuth8$/.test(fn)) return `Signing in to the tenant application as ${who ?? 'the test user'}`;
+  if (/^signOutViaUI$/.test(fn)) return 'Signing out';
+
+  // Lifecycle.
+  if (/^createOrganizationViaUI$/.test(fn)) {
+    const name = field('name');
+    return name ? `Creating the organization "${name}"` : 'Creating the organization';
+  }
+  if (/^createEnvironmentViaUI$/.test(fn)) {
+    const name = field('name');
+    return name ? `Creating the environment "${name}"` : 'Creating the environment';
+  }
+  if (/^enableFeatureViaUI$/.test(fn)) {
+    if (/already enabled/.test(rest)) return 'The feature is already enabled, so nothing changes';
+    return 'Enabling the environment features';
+  }
+  if (/^enableFdxDataProviderViaUI$/.test(fn)) return 'Enabling the FDX data provider';
+  if (/^installAppViaUI$/.test(fn)) {
+    const listing = field('listing');
+    return listing ? `Installing the app "${listing}"` : 'Installing the application';
+  }
+  if (/^createListingViaUI$/.test(fn)) {
+    const app = field('appName');
+    return app ? `Publishing the app listing "${app}"` : 'Publishing the app listing';
+  }
+  if (/^createUserViaUI$/.test(fn)) return `Creating the user ${who ?? 'the test user'}`.trim();
+  if (/^addUserToGroupViaUI$/.test(fn)) return `Adding ${field('user') ?? 'the user'} to the group ${field('group') ?? ''}`.trim();
+  if (/^setAuthDomainViaUI$/.test(fn)) return 'Pointing the environment at its own identity domain';
+  if (/^setOrgBrandingViaUI$/.test(fn)) return 'Applying the organization branding';
+  if (/^uploadFile(ToStorage)?ViaUI$/.test(fn)) return 'Uploading a file';
+
+  // Navigation and generated forms.
+  if (/^navigateViaSidebar$/.test(fn)) {
+    const path = rest.replace(/^\s+/, '');
+    return /^\w/.test(path) ? `Navigating to ${path}` : 'Navigating';
+  }
+  if (/^sduiCreateViaForm$/.test(fn)) return 'Filling in and submitting the form';
+  if (/^sduiVerifyInList$/.test(fn)) return 'Checking the new row appears in the list';
+  if (/^sduiRowAction$/.test(fn)) return `Choosing "${field('actionLabel') ?? 'an action'}" on the row`;
+  if (/^clickFlutterButton$/.test(fn)) return `Clicking "${clean(rest)}"`;
+  if (/^typeFlutterField$/.test(fn)) return `Typing into the "${clean(rest)}" field`;
+
+  // Anything else: drop the function name, strip machine tokens, and describe
+  // the action generically rather than echoing `slug=abc` at the viewer.
+  const prose = rest
+    .replace(/\b[a-z_]+=\S*/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  if (fn) return prose.length > 2 ? `In progress: ${clean(prose)}` : `Running ${humanizeName(fn)}`;
+  return clean(prose.length > 2 ? prose : text);
+}
+
+/** Turn a camelCase fixture name into words, e.g. `sduiRowAction` -> `sdui row action`. */
+function humanizeName(name: string): string {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/ViaUI$/i, '')
+    .toLowerCase()
+    .trim();
+}
+
+/** Turn `camelCase detail text` into words, and drop trailing punctuation noise. */
+function clean(text: string): string {
+  const plain = text
+    .replace(/`/g, '')
+    .replace(/\$/g, '')
+    .trim();
+  if (plain.length === 0) return 'Working';
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
+/**
  * Narrate a phase that runs OUTSIDE the test/fixture system.
  *
  * Playwright's `globalSetup` runs in its own process, before any `test(...)` and
@@ -458,7 +585,7 @@ export async function narrateSetup(
     // `logStep` also carries browser console traffic; that is plumbing, and it
     // must not overwrite the phase the viewer is being told about.
     if (isPlumbing(message) || message.includes('[console:') || message.includes('[pageerror]')) return;
-    state.step = message.replace(/^\[[^\]]+\]\s*/, '');
+    state.step = humanizeStep(message);
     for (const p of livePages) void paint(p, state);
   });
   return {
