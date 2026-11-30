@@ -440,7 +440,8 @@ export async function narrateSetup(
   const state: Scenario = {
     seq: 0,
     id: `SETUP \u00b7 ${label}`,
-    title: label,
+    // A title identical to the head's label would render the same word twice.
+    title: '',
     story,
     step: 'starting...',
     hasRealStep: true,
@@ -454,6 +455,9 @@ export async function narrateSetup(
   page.on('domcontentloaded', () => void paint(page, state));
   await paint(page, state);
   setCaptionSink((message) => {
+    // `logStep` also carries browser console traffic; that is plumbing, and it
+    // must not overwrite the phase the viewer is being told about.
+    if (isPlumbing(message) || message.includes('[console:') || message.includes('[pageerror]')) return;
     state.step = message.replace(/^\[[^\]]+\]\s*/, '');
     for (const p of livePages) void paint(p, state);
   });
