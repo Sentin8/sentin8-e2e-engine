@@ -45,11 +45,19 @@ const CARD_ID = 'sentin8-e2e-observer';
  *
  * @returns True when the overlay should paint.
  */
-function overlayEnabled(): boolean {
+function overlayEnabled(testInfo: TestInfo): boolean {
+  // Explicit override wins, in both directions: E2E_OVERLAY=true records a
+  // headless CI run, E2E_OVERLAY=false silences a headed one.
   const explicit = process.env.E2E_OVERLAY;
   if (explicit !== undefined) return explicit === 'true' || explicit === '1';
-  if (process.env.PLAYWRIGHT_HEADLESS === 'true') return false;
-  return process.env.PLAYWRIGHT_HEADED === 'true' || process.env.PLAYWRIGHT_HEADED === undefined;
+
+  // Otherwise the resolved PROJECT decides. `testInfo.project.use.headless` is
+  // what Playwright actually did, whether that came from the config's `use`,
+  // a project override, or the `--headed` CLI flag - none of which necessarily
+  // sets an environment variable. Consulting PLAYWRIGHT_HEADED here was wrong:
+  // `--headed` sets no env var at all, so a headed run by the documented
+  // `test:ui` script looked headless and the viewer saw nothing.
+  return testInfo.project.use.headless !== true;
 }
 
 /**
@@ -366,7 +374,7 @@ function observeBrowser(browser: import('@playwright/test').Browser): void {
 export const test = base.extend<{ observer: void }>({
   observer: [
     async ({ browser }, use, testInfo: TestInfo) => {
-      if (!overlayEnabled()) {
+      if (!overlayEnabled(testInfo)) {
         await use();
         return;
       }
