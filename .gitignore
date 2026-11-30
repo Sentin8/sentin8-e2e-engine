@@ -1,0 +1,9 @@
+# Installed dependencies and build output are derived from source.
+node_modules/
+dist/
+
+# Playwright + run artefacts.
+test-results/
+playwright-report/
+.tmp/
+.run/

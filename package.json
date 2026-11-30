@@ -1,0 +1,61 @@
+{
+  "name": "@sentin8/e2e-engine",
+  "version": "1.0.0",
+  "description": "Shared end-to-end test engine for the Sentin8 platform and every vertical suite - configuration, CLI provisioning, Flutter semantics, authenticated transport, run narration and integrity guards.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./index": "./dist/index.js",
+    "./config": "./dist/env.js",
+    "./cli": "./dist/cli.js",
+    "./flutter": "./dist/flutter.js",
+    "./sdui": "./dist/sdui.js",
+    "./session": "./dist/session.js",
+    "./proxied-api": "./dist/proxied-api.js",
+    "./observer": "./dist/observer.js",
+    "./log": "./dist/log.js",
+    "./state": "./dist/state.js",
+    "./guards": "./dist/guards.js",
+    "./driver": "./dist/driver.js",
+    "./urls": "./dist/urls.js",
+    "./run-id": "./dist/run-id.js",
+    "./errors": "./dist/errors.js",
+    ".": "./dist/index.js",
+    "./package.json": "./package.json",
+    "./strictpage": "./dist/strictpage.js",
+    "./android": "./dist/android.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "DESIGN.md",
+    "BUSINESS.md",
+    "NOTICE",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "tsx --test 'test/*.test.mjs'",
+    "lint": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "tsc -p tsconfig.build.json"
+  },
+  "peerDependencies": {
+    "@playwright/test": "^1.49.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.7.2",
+    "@playwright/test": "^1.49.0"
+  },
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.js",
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": false
+    }
+  }
+}
