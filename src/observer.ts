@@ -84,6 +84,24 @@ export function scenarioIdOf(title: string): string {
 }
 
 /**
+ * The descriptive part of a test title, with its scenario-id prefix removed.
+ *
+ * The card's head already prints the id (`12 · S-C-03`), so showing the full
+ * title beside it renders the id twice. The sentence after the first colon is
+ * what a reader needs there.
+ *
+ * @param title - The test title, conventionally `ID: sentence`.
+ * @returns The sentence, or the whole title when there is no prefix.
+ */
+export function titleSentenceOf(title: string): string {
+  const colon = title.indexOf(':');
+  // `colon <= 0` covers "no colon" and a leading colon (which yields an empty
+  // id). In both cases the whole title is the id, so it is also the sentence.
+  if (colon <= 0) return title.trim();
+  return title.slice(colon + 1).trim() || title.trim();
+}
+
+/**
  * The prefixes whose log lines are plumbing, not narration.
  *
  * The fixtures log transport detail (`[harness] clicked: Sign In`,
@@ -121,65 +139,124 @@ let scenarioSeq = 0;
 /**
  * Paint (or repaint) the overlay card into a page's current document.
  *
- * Idempotent per document: the card is created once and then mutated, so
- * repaints do not stack DOM nodes.
+ * THREE sections, bottom-centre, in the shape a viewer can actually read while
+ * watching a run - the layout serv8's suite established and every consumer
+ * expects:
+ *
+ * ```
+ * ┌──────────────────────────────────────────────────────────────────┐
+ * │ 12 · S-C-03   S-C-03/S-C-05: Sam triages in Desk; the clocks...  │  head
+ * │ Triage stamps which selection rule chose the commitment, so the  │  story
+ * │ choice is auditable later.                                       │
+ * │ ▸ the desk triaged the ticket and all three clocks render         │  step
+ * └──────────────────────────────────────────────────────────────────┘
+ * ```
+ *
+ * The story is the test's own subtitle - the reason the scenario exists - and
+ * it is PINNED: only the step line changes as `logStep` narrates. Sharing one
+ * slot between them meant the story flashed for a second and was then replaced
+ * by machinery, which is what the three sections exist to prevent.
+ *
+ * Idempotent per document: the card and its stylesheet are created once and
+ * then mutated, so repaints do not stack DOM nodes. `data-role` hooks are on
+ * every section so a suite can assert what the viewer sees.
  *
  * @param page - The Playwright page.
  * @param scenario - The scenario to render.
  */
 async function paint(page: import('@playwright/test').Page, scenario: Scenario): Promise<void> {
   if (page.isClosed()) return;
-  const colour =
-    scenario.verdict === 'failed' ? '#c0392b' : scenario.verdict === 'passed' ? '#27ae60' : '#d4af37';
+  const titleSentence = titleSentenceOf(scenario.title);
+  // A story identical to the title sentence adds nothing but a second copy of
+  // the same words, so it is suppressed rather than rendered twice.
+  const story = scenario.story.trim() === titleSentence ? '' : scenario.story;
   const payload = {
     cardId: CARD_ID,
-    head: `${scenario.seq} - ${scenario.id}`,
-    title: scenario.title,
-    story: scenario.story,
+    seq: scenario.seq,
+    scenarioId: scenario.id,
+    titleSentence,
+    story,
     step: scenario.step,
-    colour,
+    verdict: scenario.verdict,
   };
   await page
     .evaluate((p) => {
-      let card = document.getElementById(p.cardId);
-      if (!card) {
-        card = document.createElement('div');
-        card.id = p.cardId;
-        card.setAttribute('data-e2e-observer', 'true');
-        card.style.cssText = [
-          'position:fixed',
-          'right:16px',
-          'bottom:16px',
-          'max-width:520px',
-          'z-index:2147483647',
-          'font:13px/1.45 system-ui,sans-serif',
-          'color:#f5f5f5',
-          'background:rgba(10,15,24,0.92)',
-          'border-radius:10px',
-          'padding:12px 14px',
-          'box-shadow:0 8px 24px rgba(0,0,0,0.45)',
-          'pointer-events:none',
-          'white-space:pre-wrap',
-        ].join(';');
-        document.documentElement.appendChild(card);
+      const styleId = `${p.cardId}-style`;
+      if (!document.getElementById(styleId)) {
+        const style = document.createElement('style');
+        style.id = styleId;
+        style.textContent = `
+          #${p.cardId} {
+            position: fixed; left: 50%; top: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 2147483647;
+            width: max-content;
+            max-width: min(88vw, 1100px);
+            padding: 12px 18px 11px;
+            border-radius: 10px;
+            border: 1px solid rgba(122, 180, 255, 0.28);
+            background: rgba(9, 13, 21, 0.93);
+            box-shadow: 0 12px 42px rgba(0, 0, 0, 0.6);
+            color: #ffffff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+            pointer-events: none; user-select: none;
+          }
+          #${p.cardId} [data-role="head"] {
+            display: flex; align-items: baseline; gap: 10px;
+            margin-bottom: 6px;
+          }
+          #${p.cardId} [data-role="id"] {
+            flex: none;
+            font: 700 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+            letter-spacing: 0.05em;
+            color: #ffd479;
+            text-transform: uppercase;
+          }
+          #${p.cardId}[data-verdict="passed"] [data-role="id"] { color: #6ee7a0; }
+          #${p.cardId}[data-verdict="failed"] [data-role="id"] { color: #ff8080; }
+          #${p.cardId} [data-role="title"] {
+            font: 500 13px/1.3 ui-sans-serif, system-ui, sans-serif;
+            color: #c9dcf7;
+          }
+          #${p.cardId} [data-role="story"] {
+            font: 600 20px/1.42 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+            letter-spacing: 0.005em;
+            color: #ffffff;
+            white-space: pre-wrap;
+          }
+          #${p.cardId} [data-role="step"] {
+            margin-top: 8px;
+            font: 400 13px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+            color: #93adcf;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+          }
+          #${p.cardId} [data-role="step"]::before {
+            content: "\u25b8 ";
+            color: #5f7ea8;
+          }
+        `;
+        document.documentElement.appendChild(style);
       }
-      card.innerHTML = '';
-      const head = document.createElement('div');
-      head.style.cssText = `color:${p.colour};font-weight:600;letter-spacing:0.04em`;
-      head.textContent = p.head;
-      const title = document.createElement('div');
-      title.style.cssText = 'margin-top:4px;font-weight:600';
-      title.textContent = p.title;
-      const story = document.createElement('div');
-      story.style.cssText = 'margin-top:6px;opacity:0.92';
-      story.textContent = p.story;
-      const step = document.createElement('div');
-      step.style.cssText = 'margin-top:8px;opacity:0.75;font-style:italic';
-      step.textContent = p.step;
-      card.appendChild(head);
-      card.appendChild(title);
-      card.appendChild(story);
-      card.appendChild(step);
+      document.getElementById(p.cardId)?.remove();
+      const card = document.createElement('div');
+      card.id = p.cardId;
+      card.setAttribute('data-e2e-observer', 'true');
+      card.setAttribute('data-verdict', p.verdict);
+      card.innerHTML =
+        `<div data-role="head"><span data-role="id"></span>` +
+        `<span data-role="title"></span></div>` +
+        (p.story.length > 0 ? `<div data-role="story"></div>` : '') +
+        `<div data-role="step"></div>`;
+      // textContent for every slot: a title can contain markup characters.
+      const set = (role: string, text: string): void => {
+        const el = card.querySelector(`[data-role="${role}"]`);
+        if (el) el.textContent = text;
+      };
+      set('id', `${p.seq} \u00b7 ${p.scenarioId}`);
+      set('title', p.titleSentence);
+      set('story', p.story);
+      set('step', p.step);
+      document.documentElement.appendChild(card);
     }, payload)
     .catch(() => undefined);
 }
@@ -194,10 +271,14 @@ const livePages = new Set<import('@playwright/test').Page>();
  */
 function recordStep(message: string): void {
   if (!current) return;
+  // Test the tag BEFORE stripping it. `PLUMBING` matches the leading `[scope]`
+  // bracket, so classifying the stripped text matched nothing and every
+  // harness line displaced real narration.
+  const plumbing = isPlumbing(message);
   const clean = message.replace(/^\[[^\]]+\]\s*/, '');
-  if (isPlumbing(clean) && current.hasRealStep) return;
+  if (plumbing && current.hasRealStep) return;
   current.step = clean;
-  if (!isPlumbing(clean)) current.hasRealStep = true;
+  if (!plumbing) current.hasRealStep = true;
   for (const page of livePages) {
     void paint(page, current);
   }
