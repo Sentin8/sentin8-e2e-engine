@@ -5,6 +5,8 @@
 > `openfin8-e2e`, `email8-e2e`). For the wire-level construction read
 > `DESIGN.md`; for the business framing read `BUSINESS.md`.
 
+**Website: [sentin8.dev](https://sentin8.dev/)** - the platform overview, the security model, and every service reference.
+
 ## 1. Summary
 
 Sentin8:E2E-Engine is a versioned npm library - consumed exactly like
