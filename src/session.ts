@@ -64,7 +64,7 @@ export type CredentialStep = (page: Page, persona: SessionPersona) => Promise<vo
 
 /** Options for {@link openSession}. */
 export interface OpenSessionOptions {
-  /** The app instance subdomain, e.g. `serv8-desk`. */
+  /** The app instance subdomain, e.g. `example-desk`. */
   appSlug: string;
   /** The environment slug. */
   envSlug: string;
@@ -192,7 +192,7 @@ export async function fetchCsrfToken(page: Page, bff: string): Promise<string> {
  * @example
  * ```ts
  * const session = await openSession(context, {
- *   appSlug: 'serv8-desk', envSlug: 'staff', org: orgDomain('serv8-1234'),
+ *   appSlug: 'example-desk', envSlug: 'staff', org: orgDomain('example-1234'),
  *   persona: Personas.mira, credentialStep: domCredentialStep,
  * });
  * const api = await ProxiedApi.forSession(session, 'ticket');

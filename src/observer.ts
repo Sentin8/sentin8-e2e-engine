@@ -173,7 +173,7 @@ let scenarioSeq = 0;
  * Paint (or repaint) the overlay card into a page's current document.
  *
  * THREE sections, bottom-centre, in the shape a viewer can actually read while
- * watching a run - the layout serv8's suite established and every consumer
+ * watching a run - the layout example's suite established and every consumer
  * expects:
  *
  * ```

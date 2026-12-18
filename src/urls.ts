@@ -94,7 +94,7 @@ export function staffAuthUrl(
 /**
  * An installed app instance's runtime URL: `https://{app}.{env}.{org-domain}`.
  *
- * @param appSlug - The app instance subdomain, e.g. `serv8-desk`.
+ * @param appSlug - The app instance subdomain, e.g. `example-desk`.
  * @param envSlug - The environment slug.
  * @param orgSlugOrDomain - The org slug or qualified domain.
  * @param root - The platform root domain.
