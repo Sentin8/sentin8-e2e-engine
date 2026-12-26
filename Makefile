@@ -27,5 +27,5 @@ test: ## node --test suite
 lint: ## TypeScript typecheck
 	@npx tsc --noEmit
 
-clean: ## Remove scratch/run dirs (.run .run/logs .tmp) - engine is source-only
-	@rm -rf .run .run/logs .tmp
+clean: ## Remove scratch/run dirs (logs tmp .tmp) - engine is source-only
+	@rm -rf logs tmp .tmp

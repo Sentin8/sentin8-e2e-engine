@@ -120,11 +120,18 @@ export function runCli(
   const cliHome = join(process.cwd(), '.tmp', 'cli-home');
   mkdirSync(cliHome, { recursive: true });
 
+  // The state home (`$HOME/.sentin8`) holds the fleet's secrets; the
+  // credential isolation below redirects HOME, so pin it before the swap
+  // or the child would look for secrets under the isolated HOME.
+  const stateDir =
+    process.env.SENTIN8_STATE_DIR ?? join(process.env.HOME ?? cliHome, '.sentin8');
+
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     // Credential isolation: a private HOME so this suite's token never
     // collides with another suite writing the same shared file.
     HOME: cliHome,
+    SENTIN8_STATE_DIR: stateDir,
     SENTIN8_REPO_ROOT: config.treeRoot,
     SENTIN8_DOMAIN: config.domain,
     ...config.fleetTls,
