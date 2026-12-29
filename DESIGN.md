@@ -284,6 +284,16 @@ token published by `GET /auth/session`. Auth's own `X-Sentin8-CSRF` header
 belongs to Auth's endpoints, not the BFF. `ProxiedApi` sources the token from the
 documented endpoint rather than guessing.
 
+**Origin.** The BFF's origin gate refuses a cookie-authenticated mutation that
+carries no `Origin`, and one whose `Origin` is not the host's own app origin
+(a browser cannot send one legitimately without an origin, and both same-origin
+and cross-origin fetches carry it). A proxied write leaves the browser, so
+`ProxiedApi` sends the app runtime origin it derives from the BFF origin
+(`appOriginForBff`: `https://bff.{app}.{env}.{org}` becomes
+`https://{app}.{env}.{org}`) on every mutation - the same value the console's
+own in-page fetch sends. A `GET` needs no `Origin` (the gate allows safe
+navigations without it).
+
 **State hand-off.** Serial groups pass ids through the run state file with an
 atomic write. A missing id throws naming its producer.
 
@@ -303,6 +313,7 @@ local CA. A rejected certificate is a provisioning defect.
 | Device-flow timeout | token poll | Fail naming the endpoint and the last poll response |
 | App cert still minting | `openSession` navigation | Retry with bounded backoff, then fail naming the URL |
 | CSRF token absent | session open | Fail - a mutation would 403 |
+| Cookie mutation with no `Origin` | BFF origin gate | 403 `origin required`; `ProxiedApi` sends the app origin it derives from the BFF origin |
 | State precondition missing | `requireState` | Throw naming the producer group |
 | Another run holds the fleet | global-setup | Refuse to start, name the holder |
 | Backdoor access in a spec | guard scan | Fail with `file:line: reason` |

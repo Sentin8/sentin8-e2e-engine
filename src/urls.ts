@@ -157,3 +157,21 @@ export const AUTH_SESSION_COOKIE = '__session';
 
 /** The CSRF header Auth's OWN endpoints use (distinct from {@link CSRF_HEADER}). */
 export const AUTH_CSRF_HEADER = 'X-Sentin8-CSRF';
+
+/**
+ * The origin a cookie-authenticated BFF MUTATION presents in its `Origin`
+ * header.
+ *
+ * The BFF's origin gate refuses a credentialed mutation with no `Origin` (a
+ * browser cannot send one legitimately without an origin, and same-origin and
+ * cross-origin fetches both carry it), and refuses an `Origin` that is not the
+ * host's own app origin. A proxied write leaves the browser, so the suite
+ * supplies the app origin the session was opened on - the same value the
+ * console's own in-page fetch sends.
+ *
+ * @param bff - The app's BFF proxy origin (`https://bff.{app}.{env}.{org}`).
+ * @returns The app runtime origin (`https://{app}.{env}.{org}`).
+ */
+export function appOriginForBff(bff: string): string {
+  return bff.replace(/^https:\/\/bff\./, 'https://');
+}

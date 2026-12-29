@@ -18,7 +18,7 @@
 //   * a mutation's CSRF header is `x-bff-csrf`, sourced from `GET /auth/session`.
 
 import type { APIRequestContext } from '@playwright/test';
-import { CSRF_HEADER } from './urls.js';
+import { CSRF_HEADER, appOriginForBff } from './urls.js';
 import type { AuthSession } from './session.js';
 import { EngineError } from './errors.js';
 import { logStep } from './log.js';
@@ -99,6 +99,11 @@ export class ProxiedApi {
         );
       }
       headers[CSRF_HEADER] = this.csrf;
+      // The BFF origin gate refuses a cookie-authenticated mutation with no
+      // `Origin` (and one that is not the host's own app origin). A proxied
+      // write leaves the browser, so the client supplies the app origin the
+      // session was opened on - what the console's own in-page fetch sends.
+      headers.origin = appOriginForBff(this.bffBaseUrl);
     }
     if (body !== undefined) headers['content-type'] = 'application/json';
 

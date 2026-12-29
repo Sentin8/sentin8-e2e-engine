@@ -21,6 +21,7 @@ const {
   BFF_SESSION_COOKIE,
   CSRF_HEADER,
   AUTH_CSRF_HEADER,
+  appOriginForBff,
 } = await import('../src/urls.ts');
 
 const D = 'example.test';
@@ -57,4 +58,12 @@ test('cookie and header constants match the BFF wire contract', () => {
   assert.equal(CSRF_HEADER, 'x-bff-csrf');
   // Auth's own CSRF header is a DIFFERENT header for a DIFFERENT endpoint.
   assert.notEqual(AUTH_CSRF_HEADER, CSRF_HEADER);
+});
+
+test('appOriginForBff strips only the bff. label', () => {
+  const app = appUrl('example-desk', 'prod', 'ibank-1234', D);
+  const bff = appBffUrl('example-desk', 'prod', 'ibank-1234', D);
+  assert.equal(appOriginForBff(bff), app);
+  // A non-bff host is returned unchanged, so a mis-passed value is visible.
+  assert.equal(appOriginForBff(app), app);
 });
