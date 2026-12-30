@@ -25,10 +25,10 @@ import { EngineError, assertDefined } from './errors.js';
  * Variables the engine reads from the tree-root `.env`.
  *
  * The TLS posture vars are load-bearing: the CLI is a rustls client whose
- * key-exchange offer must match the fleet's posture. A `classical`-postured
- * fleet rejects the CLI's default PQ offer with a silent TLS handshake failure,
- * so the posture must reach every spawned CLI child (DESIGN.md §5 "Fleet TLS
- * posture").
+ * key-exchange offer must match the fleet's posture. The client provider
+ * offers X25519MLKEM768 plus the classical fallback, so it reaches any fleet
+ * posture; forwarding the vars keeps the child on the same plane defaults
+ * (DESIGN.md §5 "Fleet TLS posture").
  */
 const DOTENV_VARS = [
   'SENTIN8_DOMAIN',
